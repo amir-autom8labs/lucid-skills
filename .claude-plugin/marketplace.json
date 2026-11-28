@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "lucid",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "source": "./",
       "description": "Your own Claude as a CFO-grade analyst on Lucid: the read-only Lucid connector plus the skills behind the in-app Lucid assistant — close review, P&L and margins, cash and runway, budget-vs-actual, balance sheet, drill-down and audit, data-issue investigation, workspace status, product help, and board packs."
     }
