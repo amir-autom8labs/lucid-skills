@@ -46,8 +46,9 @@ On the first Lucid tool call, Claude opens a browser to sign in to Lucid.
 ### Claude.ai
 
 1. Add the connector once: **Settings → Connectors → Add custom connector**
-   (paid plans). URL: `https://lucid-mcp-fmrq47kzya-uc.a.run.app/mcp`. Sign in
+   (paid plans). URL: `https://mcp.lucidcfo.ai/mcp`. Sign in
    with your Lucid account and approve read-only access.
+   (Lucid's stage environment, for testing only: `https://mcp-stage.lucidcfo.ai/mcp`.)
 2. Add the skills from this repository (each folder under `skills/` is one skill).
 3. In a chat, enable the connector. Saying "use Lucid" in your first message
    helps Claude reach for it.
