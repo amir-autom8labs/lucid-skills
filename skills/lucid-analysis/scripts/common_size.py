@@ -13,13 +13,15 @@ Two views:
   for the primary ``amount`` and for every aligned ``series`` column when present.
 * **growth** (``--growth``) — period-over-period % change of each row across the
   ``series``, the MoM/QoQ/YoY trend view. Requires a multi-period payload (one
-  fetched with ``periods=`` — preferred, so columns are labelled — or ``compare``).
+  fetched with ``show_by=``, whose ``columns[]`` give the headers, or an explicit
+  ``periods=`` list, named with ``--labels``).
 
 Works on a single-period or multi-period payload, read from a file path (including
 a spilled-to-file tool result) or ``-`` for stdin. Stdlib only; reuses
 ``lucid_utils`` so money parsing and ratios match every other Lucid skill::
 
     python common_size.py pl.json
+    python common_size.py pl_by_month.json --growth
     python common_size.py pl.json --growth --labels 2025-01,2025-02,2025-03
     mcp_result_as_json | python common_size.py - --nonzero
 """
@@ -230,6 +232,24 @@ def common_size(report: dict, *, nonzero: bool = False) -> None:
         print(line)
 
 
+def _column_labels(report: dict) -> list[str] | None:
+    """The headings a ``show_by`` payload sends in ``columns[]``; ``None`` without them.
+
+    A part-step column's heading carries its ``part_percent`` ("Q4 2025 67%").
+    """
+    columns = report.get("columns")
+    if not isinstance(columns, list) or not columns:
+        return None
+    labels = []
+    for col in columns:
+        if not isinstance(col, dict):
+            return None
+        label = str(col.get("label") or col.get("token") or "?")
+        part = col.get("part_percent")
+        labels.append(f"{label} {part}%" if part is not None else label)
+    return labels
+
+
 def growth_table(report: dict, labels: list[str] | None) -> None:
     """Print period-over-period % change of each headline row across the series."""
     sample, series_refusal = _revenue_series(report)
@@ -240,21 +260,27 @@ def growth_table(report: dict, labels: list[str] | None) -> None:
         sample = _series_values(next(iter(_revenue_rows(report)), None))
     if len(sample) < 2:
         print(
-            "Growth needs a multi-period payload (fetch with periods= or compare).",
+            "Growth needs a multi-period payload (fetch with show_by= or periods=).",
             file=sys.stderr,
         )
         return
 
     width = len(sample)
+    if not labels:
+        labels = _column_labels(report)
     cols = labels if labels and len(labels) == width else [f"col{i+1}" for i in range(width)]
     if labels and len(labels) != width:
         print(
             f"warning: {len(labels)} labels for {width} columns — using positional headers.",
             file=sys.stderr,
         )
+    parts = [c for c in report.get("columns") or [] if isinstance(c, dict) and c.get("part_percent")]
+    if parts:
+        named = ", ".join(f"{c.get('label')} covers {c.get('part_percent')}% of its step" for c in parts)
+        print(f"note: {named} — its change against a whole column is not growth.", file=sys.stderr)
     print("Period-over-period growth (% change vs prior column)")
-    print(f"{'line':<32}" + "".join(f"{c:>11}" for c in cols))
-    print("-" * (32 + 11 * width))
+    print(f"{'line':<32}" + "".join(f" {c:>11}" for c in cols))
+    print("-" * (32 + 12 * width))
 
     for row in headline_rows(report):
         series = _row_series(row)  # raw envelopes — growth() parses them
@@ -262,7 +288,7 @@ def growth_table(report: dict, labels: list[str] | None) -> None:
             continue
         label = str(row.get("label") or "")
         deltas = growth(series)  # first element is None (no prior period)
-        cells = "".join(f"{_fmt_pct(d):>11}" for d in deltas)
+        cells = "".join(f" {_fmt_pct(d):>11}" for d in deltas)
         print(f"{label[:31]:<32}{cells}")
 
 

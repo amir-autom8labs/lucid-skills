@@ -11,7 +11,7 @@ description: >-
   one coherent pass across every statement, cross-checks that figures agree, reconciles,
   then hands a clean dataset to the document skills. Do NOT use it for a SINGLE question
   or one-statement analysis (the P&L, cash, balance sheet, budget, or the "how are we
-  doing" review) → the matching analysis skill. Reach here only for a finished package.
+  doing" review) → lucid-analysis. Reach here only for a finished package.
 ---
 
 # Building a board pack from Lucid
@@ -28,8 +28,8 @@ structure and **export** — you do not free-style numbers and you do not let tw
 exhibits disagree.
 
 The connector mechanics (entity resolution, period grammar, view modes, the
-money envelope, tie-out checks) live in the tool docstrings and the system
-prompt; this skill assumes them and focuses on orchestration.
+money envelope, tie-out checks) live in the tool descriptions; this skill
+assumes them and focuses on orchestration.
 
 ## What you are producing — the standard template
 
@@ -62,9 +62,11 @@ document format.
    behind it. The **runway** comes from the KPI scorecard's own
    `runway` card, not from dividing the cash flow — report it beside the burn and
    never compute one yourself.
-6. **Budget vs actual** — **temporarily unavailable.** `get_bva` returns a "not
-   available yet" stub — do not call it for numbers; note that the BvA exhibit
-   isn't available yet rather than presenting variances.
+6. **Budget vs actual** — one `get_bva` call for the same period. Show the
+   category totals and the largest budget **lines** by size of variance, each
+   marked favourable or unfavourable from its `favorable` flag (never from the
+   sign). When the company has no budget for the period, say so in one line:
+   "no budget" is not "on budget".
 7. **Risks & flags** — any tie-out failure on ANY statement (surface it loudly),
    negative equity, a thin cash cushion, or a non-zero `unclassified` cash-flow row.
 
@@ -89,17 +91,10 @@ view), ask once up front rather than producing a pack on the wrong basis.
 
 ### 2. Lean on the analysis skills — don't re-derive
 
-You are an orchestrator. For each section's analysis, reuse the dedicated skill
-rather than re-implementing its logic:
-
-| Section | Skill to lean on |
-|---|---|
-| KPI scorecard, exec-summary framing | `lucid:financial-position-review` |
-| P&L exhibit, margins | `lucid:pl-and-margin-analysis` |
-| Cash flow & runway | `lucid:cash-and-runway` |
-| Budget vs actual | `lucid:budget-vs-actual` |
-| Balance sheet (sign-flip, liquidity) | `lucid:balance-sheet-review` |
-| Any "why is this number" follow-up | `lucid:explain-and-audit` |
+You are an orchestrator. The judgement for every exhibit (margins, cash and
+runway, balance-sheet signs, budget variances, the review framing) is in
+`lucid:lucid-analysis`; a "why is this number" follow-up goes to
+`lucid:explain-and-audit`. Reuse them rather than re-implementing their logic.
 
 Compose their outputs into the template — the value you add is consistency,
 ordering, and the export.
@@ -111,15 +106,14 @@ Pull the four statements for the locked company/period/view: `get_pl`,
 what you need** — single period, **`density=summary`** (the ~25 category rows with
 their `row_num`s and the `totals` block, no note appendix; that's the headline +
 subtotal detail a board wants). The P&L wants a prior-period column, so add
-`compare="mom"` (month) or `compare="qoq"`/`"yoy"` (quarter) **on the P&L only**;
-that one report (summary + compare) may still exceed the result limit and spill to
-a file — that's expected.
+`periods="<prior period>,<this period>"` (the prior month for a month, the
+prior quarter or the same quarter last year for a quarter) **on the P&L only**;
+that one report may still exceed the result limit and spill to a file — that's
+expected.
 
-> **The KPI scorecard is `get_status(sections=["kpis"])`, not `get_dashboard`**
-> (which stays withdrawn) — one extra call, quoted verbatim. **Budget-vs-actual
-> is still temporarily unavailable**: `get_bva` returns a "not available yet"
-> stub, so do not call it for numbers; note that the BvA exhibit isn't available
-> yet rather than presenting variances.
+> **The KPI scorecard is `get_status(sections=["kpis"])`** — one extra call,
+> quoted verbatim. **Budget vs actual is `get_bva`** for the same period — one
+> more call.
 
 **Never paste giant raw JSON into context.** Use the shared helper / CLI (relative
 paths from the skill dir) to extract compact tables, especially from spilled files:
@@ -137,13 +131,12 @@ JSON/CSV bundle for the document skills to consume:
 
 ```bash
 python scripts/board_pack.py \
-  --pl pl.json --bs bs.json --cf cf.json --format json
+  --pl pl.json --bs bs.json --cf cf.json --bva bva.json --format json
 ```
 
 It does the balance-sheet sign-flip **and the cross-statement reconciliation** for
-you — so the exhibits and the narrative come from one source of truth. (The
-assembler still accepts optional `--dashboard`/`--bva` inputs, but those tools are
-withdrawn/stubbed — don't pass them.)
+you — so the exhibits and the narrative come from one source of truth. Leave
+out `--bva` when the company has no budget.
 
 ### 4. Reconcile BEFORE you export — this is the point
 
@@ -157,10 +150,8 @@ Cross-check that the statements agree. The non-negotiable ties:
   credit, so a loss shows with the opposite sign; compare magnitudes/derivation,
   don't just compare raw signs).
 
-> Row numbers/labels are configured per company; the example row indices below
-> and in `scripts/board_pack.py` are defaults — verify against the foundation
-> `reference/report-reference.md` and prefer the stable `totals.*` keys where
-> available.
+> Row numbers and labels are configured per company: read them off the
+> response and prefer the stable `totals.*` keys where available.
 - **Every tie-out check passes**: P&L `check_delta == 0` (with
   `check_unresolved` empty — a `0` beside a non-empty list is an UNEVALUATED control,
   not a pass), balance sheet `balance_check_delta == 0` (with
@@ -208,8 +199,9 @@ a QoQ revenue-bridge slide?", "Build the same pack for the prior month?").
 ## Constraints
 
 - **Read-only.** You only read from Lucid; never imply you wrote anything back.
-- **Few calls.** Four report pulls for one period is the budget; do not add
-  `compare` beyond the single P&L comparison and **never** use
+- **Few calls.** The statement pulls, the KPI strip and the budget for one
+  period are the whole budget; do not add a comparison beyond the single P&L
+  one and **never** use
   `include_trend`/`include_composition` across the pack (overflow). Use the
   `lucid_utils` CLI on spilled files instead of re-pulling.
 - **One basis.** Same company + period + view across all exhibits. State it.
@@ -228,7 +220,7 @@ a QoQ revenue-bridge slide?", "Build the same pack for the prior month?").
 > *Illustrative example — fictional company (Acme Inc.), synthetic figures.*
 
 Locked basis: `company` = Acme Inc. (code `ACME`), `period` = `2025-03` (P&L
-comparison `mom`; quarter figures from `2025-Q1` where the board wants QTD),
+comparison against `2025-02`; quarter figures from `2025-Q1` where the board wants QTD),
 `view` = `lucid`.
 
 | Section | Figure | Value |
@@ -266,8 +258,6 @@ positive once flipped.)
   markdown export source).
 - `scripts/board_pack.py` — reads the statement payloads and emits a tidy,
   labelled multi-sheet dataset (JSON or CSV) plus the cross-statement
-  reconciliation, for the document skills to consume. (It still tolerates optional
-  `--dashboard`/`--bva` inputs for when those tools return, but they're withdrawn
-  /stubbed today — don't pass them.)
+  reconciliation, for the document skills to consume.
 - `reference/assembly-checklist.md` — a one-page pre-flight / reconciliation
   checklist to run before exporting.

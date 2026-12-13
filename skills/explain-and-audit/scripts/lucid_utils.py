@@ -88,7 +88,9 @@ def fmt(value: Decimal | int | float | None, currency: str = "USD", dp: int = 0)
     dec = value if isinstance(value, Decimal) else Decimal(str(value))
     sign = "-" if dec < 0 else ""
     body = f"{abs(dec):,.{dp}f}"
-    symbol = {"USD": "$", "EUR": "€", "GBP": "£", "ILS": "₪"}.get(currency, currency + " ")
+    symbol = {"USD": "$", "EUR": "€", "GBP": "£", "ILS": "₪"}.get(
+        currency, f"{currency} " if currency else ""
+    )
     return f"{sign}{symbol}{body}"
 
 
@@ -127,7 +129,7 @@ def runway_months(cash: Decimal | None, monthly_burn: Decimal | None) -> Decimal
     ``monthly_burn`` is a positive number of dollars consumed per month. Returns
     ``None`` when the company isn't burning (burn ≤ 0 → runway is unbounded) or
     cash is unknown — matching how Lucid's own runway KPI reports ``null`` when
-    EBITDA ≥ 0.
+    its burn (operating income + D&A) is not positive.
     """
     if cash is None or monthly_burn is None or monthly_burn <= 0:
         return None
@@ -775,7 +777,7 @@ def kpi_view(dashboard: dict) -> list[dict[str, Any]]:
     """Normalize dashboard KPIs into human-readable rows, honouring each unit.
 
     Dashboard KPIs mix units on purpose: cash / revenue are money envelopes,
-    runway is integer ``months``, gross-margin is ``bps`` (×100). Reading them
+    runway is ``months`` to one decimal, gross-margin is ``bps`` (×100). Reading them
     all as dollars is the classic mistake — this resolves each by its ``unit``.
     """
     out: list[dict[str, Any]] = []
@@ -788,7 +790,7 @@ def kpi_view(dashboard: dict) -> list[dict[str, Any]]:
             p = bps_to_pct(amount)
             display = "—" if p is None else f"{p:.2f}%"
         elif unit == "months":
-            display = "—" if amount is None else f"{amount} mo"
+            display = "—" if amount is None else f"{amount:.1f}".rstrip("0").rstrip(".") + " mo"
         else:
             display = str(amount)
         out.append(
@@ -802,42 +804,50 @@ def kpi_view(dashboard: dict) -> list[dict[str, Any]]:
     return out
 
 
-def variance_table(bva: dict, *, top: int | None = None) -> list[dict[str, Any]]:
-    """Rank BVA rows by absolute variance — the "where are we off plan" view.
+def variance_table(
+    bva: dict, *, top: int | None = None, kinds: tuple[str, ...] = ("line",)
+) -> list[dict[str, Any]]:
+    """Rank Budget vs actual rows by absolute variance — "where are we off plan".
 
-    Returns ``{row, label, actual, budget, variance, variance_pct}`` sorted by
-    the size of the miss, so the material variances surface first regardless of
-    sign.
+    Reads the ``get_bva`` rows (budget lines, categories, computed rows) and
+    returns ``{row, row_id, kind, label, actual, actual_budgeted_months, budget,
+    variance, variance_pct, favorable, pending_review_count, projected,
+    preview_estimates}`` sorted by
+    the size of the variance. ``row`` repeats ``row_id``. Only rows whose
+    ``kind`` is in ``kinds`` are kept (budget lines by default; pass
+    ``("category",)`` for the category view). A row with no budget has no
+    variance and is left out. ``favorable`` is the backend's verdict for the
+    row's income or expense polarity, copied as is.
     """
     rows: list[dict[str, Any]] = []
     for row in bva.get("rows", []):
+        if row.get("kind") not in kinds:
+            continue
         var = to_decimal(row.get("variance"))
         if var is None:
             continue
         rows.append(
             {
-                "row": row.get("row_num"),
+                "row": row.get("row_id"),
+                "row_id": row.get("row_id"),
+                "kind": row.get("kind"),
                 "label": row.get("label"),
                 "actual": to_decimal(row.get("actual")),
+                "actual_budgeted_months": to_decimal(row.get("actual_budgeted_months")),
                 "budget": to_decimal(row.get("budget")),
                 "variance": var,
                 "variance_pct": row.get("variance_pct"),
-                "is_subtotal": bool(row.get("is_subtotal")),
-                # Relayed so a caller can resolve the row's SIDE of the bottom
-                # line by identity (see :func:`expense_polarity`) instead of by
-                # its position. Dropping them here is what forced the caller to
-                # pin row numbers in the first place.
-                "role": row.get("role"),
-                "heading_key": row.get("heading_key"),
-                "band_key": row.get("band_key"),
-                "parent_row_num": row.get("parent_row_num"),
+                "favorable": row.get("favorable"),
+                "pending_review_count": row.get("pending_review_count") or 0,
+                "projected": to_decimal(row.get("projected")),
+                "preview_estimates": to_decimal(row.get("preview_estimates")),
             }
         )
     rows.sort(key=lambda r: abs(r["variance"]), reverse=True)
     return rows[:top] if top else rows
 
 
-def tieout_status(report: dict) -> dict[str, Any]:
+def _single_tieout_status(report: dict) -> dict[str, Any]:
     """Summarize whatever reconciliation check a report carries.
 
     A CFO assistant should never present numbers without confirming the books
@@ -855,7 +865,7 @@ def tieout_status(report: dict) -> dict[str, Any]:
     measurement, and this function reads BOTH names because the backend uses
     two:
 
-    * The P&L / BVA envelopes carry ``check_delta`` beside ``check_unresolved``.
+    * The P&L envelope carries ``check_delta`` beside ``check_unresolved``.
       When an operand cannot be resolved (no ``net_profit`` role row, no P&L
       routing, a routed ``main_class`` that reached no band) the backend
       publishes ``0`` as a PLACEHOLDER and lists the reasons there.
@@ -874,8 +884,7 @@ def tieout_status(report: dict) -> dict[str, Any]:
     ``ok: True`` — a green tie-out on the one report where the backend already
     ships the signal.
 
-    **``unresolved_roles`` is a THIRD name, and it refuses the tie-out outright**
-    It is not another reason the DELTA is a placeholder —
+    **``unresolved_roles`` is a THIRD name, and it refuses the tie-out outright**. It is not another reason the DELTA is a placeholder —
     it says which computed SUBTOTALS the group's template stamps on no row, so
     Gross margin / Operating income / EBITDA / Net profit are published as
     structural zeros with a real, zero ``check_delta`` beside them. Every other
@@ -923,6 +932,21 @@ def tieout_status(report: dict) -> dict[str, Any]:
             if unresolved:
                 return {"ok": None, "delta": d, "kind": key, "unresolved": unresolved}
             return {"ok": d == 0, "delta": d, "kind": key, "unresolved": []}
+    bva_tie = report.get("tie_out")
+    if isinstance(bva_tie, dict) and "delta" in bva_tie:
+        # Budget vs actual: the actual rows' sum against the P&L net result.
+        # A non-empty ``unresolved`` means the comparison was not made.
+        d = to_decimal(bva_tie.get("delta"))
+        ok = bva_tie.get("ok")
+        unresolved = [str(r) for r in (bva_tie.get("unresolved") or [])]
+        if unresolved:
+            return {"ok": None, "delta": d, "kind": "bva_tie_out", "unresolved": unresolved}
+        return {
+            "ok": ok if isinstance(ok, bool) else (None if d is None else d == 0),
+            "delta": d,
+            "kind": "bva_tie_out",
+            "unresolved": [],
+        }
     if "tieout" in report:
         d = to_decimal(report["tieout"].get("period_delta"))
         return {"ok": d == 0, "delta": d, "kind": "cf_period_delta", "unresolved": []}
@@ -934,6 +958,49 @@ def tieout_status(report: dict) -> dict[str, Any]:
             "unresolved": [],
         }
     return {"ok": None, "delta": None, "kind": "none", "unresolved": []}
+
+
+def tieout_status(report: dict) -> dict[str, Any]:
+    """The report's reconciliation check, with every column's check on a multi-column pull.
+
+    See :func:`_single_tieout_status` for the single check and its three answers.
+    A ``show_by`` report (one with ``columns``) carries ``totals.series_check_delta``,
+    one check per column; a non-zero one makes the answer ``ok: False`` with
+    ``kind: "series_check_delta"`` and names the first such column in ``column``.
+    The column checks also decide a ``show_by`` cash flow's answer, because its
+    single ``tieout.period_delta`` is the whole period's own run, which does not
+    yet cover a period across 1 January correctly. Other payloads that carry the
+    field (``periods`` lists, ``include_trend``) keep the single check.
+    """
+    status = _single_tieout_status(report)
+    totals = report.get("totals") if isinstance(report, dict) else None
+    series = totals.get("series_check_delta") if isinstance(totals, dict) else None
+    columns = report.get("columns") if isinstance(report, dict) else None
+    if not isinstance(columns, list) or not isinstance(series, list) or not series:
+        return status
+    if status["ok"] is None:
+        return status
+    if status["ok"] is False and not (
+        status["kind"] == "cf_period_delta" and report.get("show_by")
+    ):
+        return status
+    deltas = [to_decimal(x) for x in series]
+    off = [i for i, d in enumerate(deltas) if d is not None and d != 0]
+    if off:
+        first = columns[off[0]] if off[0] < len(columns) else None
+        return {
+            "ok": False,
+            "delta": deltas[off[0]],
+            "kind": "series_check_delta",
+            "unresolved": [],
+            "columns_off": len(off),
+            "column": first.get("label") if isinstance(first, dict) else None,
+        }
+    if status["ok"] is False:
+        # A show_by cash flow whose columns all tie: the single-run delta is the
+        # whole-period run, not a column check.
+        return {"ok": True, "delta": Decimal(0), "kind": "series_check_delta", "unresolved": []}
+    return status
 
 
 # --------------------------------------------------------------------------- #
@@ -1015,13 +1082,25 @@ def main(argv: list[str] | None = None) -> int:
         for r in rows:
             print(f"  [{r['row']:>4}] {fmt(r['value']):>16}  {r['label']}")
     elif args.cmd == "bva":
+        cur = report.get("currency") if isinstance(report.get("currency"), str) else ""
+        status = tieout_status(report)
+        flag = {True: "OK", False: "OFF", None: "NOT EVALUATED"}[status["ok"]]
+        print(f"  TIE-OUT: {flag}  (delta {fmt(status['delta'], cur)})")
+        for reason in status["unresolved"]:
+            print(f"    ! {reason}")
+        if not report.get("rows"):
+            print("  (no rows in this payload: re-run get_bva with density='detail')")
+        verdicts = {True: "favorable", False: "unfavorable", None: "no verdict"}
         for r in variance_table(report, top=args.top):
             vp = r["variance_pct"]
             vp_s = "—" if vp is None else f"{vp * 100:+.1f}%"
+            act = r["actual_budgeted_months"]
+            act = r["actual"] if act is None else act
             print(
-                f"  [{r['row']:>4}] {r['label']:<40} "
-                f"act {fmt(r['actual']):>14}  bud {fmt(r['budget']):>14}  "
-                f"var {fmt(r['variance']):>14} ({vp_s})"
+                f"  {r['label']:<40} "
+                f"act {fmt(act, cur):>14}  bud {fmt(r['budget'], cur):>14}  "
+                f"var {fmt(r['variance'], cur):>14} ({vp_s}, {verdicts[r['favorable']]})"
+                f"  [{r['row_id']}]"
             )
     return 0
 

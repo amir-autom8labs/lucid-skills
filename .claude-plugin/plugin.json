@@ -1,7 +1,7 @@
 {
   "name": "lucid",
-  "description": "Your own Claude as a CFO-grade analyst on Lucid: the read-only Lucid connector plus the skills behind the in-app Lucid assistant — close review, P&L and margins, cash and runway, budget-vs-actual, balance sheet, drill-down and audit, data-issue investigation, workspace status, product help, and board packs.",
-  "version": "0.4.1",
+  "description": "Your own Claude as a CFO-grade analyst on Lucid: the read-only Lucid connector plus a short set of skills — financial analysis (P&L and margins, cash and runway, balance sheet, budget vs actual, the close review), drill-down and audit, data-issue investigation, and board packs.",
+  "version": "0.5.0",
   "author": {
     "name": "Lucid"
   },

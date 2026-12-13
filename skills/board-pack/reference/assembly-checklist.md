@@ -10,16 +10,15 @@ tie-out is green before anything is exported.
 - [ ] Same company + period + view used for **every** pull — no mixing.
 
 ## Pull compactly (one pass, four statements)
-- [ ] `get_pl` (+ `compare="mom"` for a month, `"qoq"`/`"yoy"` for a quarter — P&L only)
+- [ ] `get_pl` (+ `periods="<prior>,<this>"` for the comparison column — P&L only)
 - [ ] `get_balance_sheet`
 - [ ] `get_cash_flow_direct`
 - [ ] `get_trial_balance` (if the pack includes a TB exhibit)
 - [ ] `get_status(sections=["kpis"])` for the KPI scorecard — the backend-computed
       strip (cash · runway · revenue · gross margin · operating profit · net profit
-      · burn). Quote the cards; never re-derive one off a statement. Do NOT call
-      `get_dashboard` — that tool stays withdrawn.
-- [ ] Do NOT rely on `get_bva` — it returns a "not available yet" stub; note that
-      budget-vs-actual isn't available yet rather than showing variance numbers.
+      · burn). Quote the cards; never re-derive one off a statement.
+- [ ] `get_bva` for the same period; when there is no budget, the exhibit says
+      so in one line.
 - [ ] No `include_trend` / `include_composition` anywhere (overflow).
 - [ ] Spilled files read via `lucid_utils` CLI, not pasted into context.
 
@@ -58,7 +57,8 @@ tie-out is green before anything is exported.
 - [ ] 4 Balance sheet (sign-flipped to magnitudes; flag negative equity)
 - [ ] 5 Cash flow (operating/investing/financing nets, total change, closing cash);
       runway is quoted from the §2 KPI card, never divided out of these figures
-- [ ] 6 Budget vs actual — **temporarily unavailable** (`get_bva` stub); note it
+- [ ] 6 Budget vs actual (category totals, largest lines by variance, each
+      marked favourable or not from its `favorable` flag)
 - [ ] 7 Risks & flags (incl. any tie-out failure)
 
 ## Export

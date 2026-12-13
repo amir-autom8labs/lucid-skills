@@ -11,8 +11,8 @@ description: >-
   causes, then answers with the data issue, the accounts and amounts, and the screen
   where it is fixed. Do NOT use it to prove or break down a number nobody suspects is
   wrong ("what makes up revenue", "show the entries behind this") - that is
-  explain-and-audit; and do NOT use it for how a screen or upload works - that is
-  product-help.
+  explain-and-audit; and do NOT use it for how a screen or upload works - call the
+  get_help product-manual tool instead.
 ---
 
 # Investigate a data issue
@@ -53,7 +53,7 @@ token.
 
 1. **Name the subject.** A check (from `get_status` or close readiness), a figure on
    a report, an account, or a setting. Resolve the company and the month first.
-   Then call `get_open_items` for the company and month: the open work-queue items,
+   Then call `get_open_items` for the company and month: the open Inbox items,
    every cash warning (acknowledged or not) and the month's findings in every state.
    When the subject is already there, start from that item. An acknowledged item is
    still in the data: say it was acknowledged and still name the fix. When
