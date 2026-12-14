@@ -2,8 +2,9 @@
 
 Use **your own Claude** (Claude Code, Cowork or Claude.ai) as a CFO-grade analyst
 on your **Lucid** books. The plugin bundles the read-only Lucid connector with
-the same skills that power the Lucid assistant inside the app. You get the same
-analysis and the same rules for quoting figures, in your own Claude setup.
+a short set of skills: the judgement and the answer rules the Lucid assistant
+inside the app works by. The Lucid tools describe themselves, so the skills are
+small and hold only what the tools cannot say.
 
 Everything is **read-only**. You sign in with your Lucid account. Claude only
 sees the companies and periods you can see in Lucid, and it can never change
@@ -13,21 +14,20 @@ anything.
 
 | Ask something like… | Skill that handles it |
 |---|---|
-| "Where do things stand?" · "What's waiting on me?" · "Can we close September?" | `lucid:workspace-status` |
-| "How are we doing?" · "Give me the month-end review" | `lucid:financial-position-review` |
-| "Why did gross margin drop?" · "Show OpEx as % of revenue" | `lucid:pl-and-margin-analysis` |
-| "What's our runway?" · "Where did the cash go?" | `lucid:cash-and-runway` |
-| "Are we on budget?" | `lucid:budget-vs-actual` |
-| "What's our working capital?" · "How much do we owe?" | `lucid:balance-sheet-review` |
+| "How are we doing?" · "Give me the month-end review" | `lucid:lucid-analysis` |
+| "Why did gross margin drop?" · "Show OpEx as % of revenue" | `lucid:lucid-analysis` |
+| "What's our runway?" · "Where did the cash go?" | `lucid:lucid-analysis` |
+| "Are we on budget?" · "Where are we off plan?" | `lucid:lucid-analysis` |
+| "What's our working capital?" · "How much do we owe?" | `lucid:lucid-analysis` |
 | "Why is this number what it is?" · "Show me the entries behind it" | `lucid:explain-and-audit` |
 | "Why is this check failing?" · "Why is this account on that line?" | `lucid:investigate-data-issue` |
-| "How do I import journal entries?" · "Where do I close a period?" | `lucid:product-help` |
 | "Build the board pack for Q3" | `lucid:board-pack` |
+| "What's waiting on me?" · "Can we close September?" · "How do I import journal entries?" | no skill needed: the Lucid tools answer directly |
 
-`lucid:lucid-platform-guide` is the foundation the others build on. It covers
-choosing the company, period and view, reading figures, the tie-out checks, and
-how to answer: quote figures exactly as Lucid reports them, disclose projected
-amounts, and label anything derived.
+`lucid:lucid-platform-guide` holds the answer rules the others share: quote
+figures exactly as Lucid reports them, disclose projected amounts, label
+anything derived, report a failed reconciliation first, and never work out a
+runway.
 
 ## Install
 
@@ -71,8 +71,8 @@ The analysis, checks and tools are the same. A few things work differently:
 
 ## Helper scripts
 
-Each analysis skill bundles `scripts/lucid_utils.py` (money parsing, tie-out
-status, identity-based row lookup, ratios) plus a skill-specific script. Claude
+The skills bundle `scripts/lucid_utils.py` (money parsing, tie-out status,
+identity-based row lookup, ratios) plus a few skill-specific scripts. Claude
 runs them when it has code execution. Without it, the skills read the report
 JSON directly. `scripts/lucid_utils.py` at the root is the canonical copy. See
 [MAINTAINING.md](MAINTAINING.md).
@@ -86,5 +86,6 @@ JSON directly. `scripts/lucid_utils.py` at the root is the canonical copy. See
 - **Projected entries.** In an open month, Lucid's default view fills recurring
   costs that aren't booked yet with projected entries. The skills always say how
   much of a figure is projected.
-- **Budget vs actual** is not yet available in Lucid. The skill says so rather
-  than inventing variances.
+- **Budget vs actual** compares the books with the budget you uploaded in
+  Lucid. A company with no budget for the period gets "no budget", never "on
+  budget".

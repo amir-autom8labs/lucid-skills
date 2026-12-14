@@ -17,7 +17,7 @@ details (what it compares, which classes cause it, which screen fixes it) come f
 - **Symptoms:** money missing from a statement; Balance Sheet out of balance; empty
   P&L bands; "Unclassified" rows; "accounts need a class".
 - **Confirm:** `get_open_items` shows the accounts already waiting for a class
-  in the work queue; the check's breakdown names the accounts and amounts that land
+  in the Inbox; the check's breakdown names the accounts and amounts that land
   nowhere; a Cash Flow section check names each class with no section and its
   amount; `list_accounts` with a missing-required-class filter finds every account
   in the same state; `get_account` shows the missing class (`required_label_missing`);

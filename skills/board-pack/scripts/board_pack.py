@@ -261,6 +261,7 @@ def bva_sheet(bva: dict, top: int = 10) -> list[dict[str, Any]]:
                 "budget": _num(r["budget"]),
                 "variance": _num(r["variance"]),
                 "variance_pct": None if vp is None else round(float(vp) * 100, 1),
+                "favorable": r["favorable"],
             }
         )
     return out

@@ -86,15 +86,13 @@ Tie-out: cash flow `period_delta` = {{CF_CHECK}} — {{CF_TIEOUT}}
 
 ## 6. Budget vs actual — material variances
 
-> **Temporarily unavailable.** `get_bva` returns a "budget-vs-actual is not
-> available yet" stub — omit this exhibit with this note rather than presenting
-> variance numbers. The scaffold below is retained for when it is re-enabled.
->
-> | Line | Actual | Budget | Variance | % |
-> |---|---|---|---|---|
-> {{BVA_ROWS}}
->
-> Tie-out: BVA `check_delta` = {{BVA_CHECK}} — {{BVA_TIEOUT}}
+| Line | Actual | Budget | Variance | % | Favourable? |
+|---|---|---|---|---|---|
+{{BVA_ROWS}}
+
+Tie-out: budget vs actual `tie_out.delta` = {{BVA_CHECK}} — {{BVA_TIEOUT}}
+
+(No budget for the period: replace the table with one line saying so.)
 
 ---
 

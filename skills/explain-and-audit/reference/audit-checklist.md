@@ -18,7 +18,8 @@ present a clean-looking explanation over a failed reconciliation.
 ## 1. The cell reconciles to its lines (the core check)
 
 - [ ] **`drilldown` → `sum_matches_cell: true`.** This is non-negotiable: it
-      proves `je_total_sum + aje_total_sum == cell_value`. If `false`, the figure
+      proves `je_total_sum + aje_total_sum + projected_total_sum == cell_value`
+      (the projected part is 0 outside an open month). If `false`, the figure
       is suspect (something unclassified or the books don't tie at this cell) —
       say so prominently and stop.
 - [ ] `je_total_sum` and `aje_total_sum` are population totals; reconcile against
@@ -41,19 +42,19 @@ present a clean-looking explanation over a failed reconciliation.
 ## 3. The host report ties out (whole-statement check)
 
 The cell can reconcile while the statement around it doesn't. Confirm the report's
-own tie-out (see `lucid:lucid-platform-guide` for where each lives):
+own tie-out:
 
 - [ ] Trial balance / Balance sheet: `totals.balance_check_delta == 0`
-- [ ] P&L / BVA: `totals.check_delta == 0`
+- [ ] P&L: `totals.check_delta == 0` and `totals.check_unresolved` empty
+- [ ] Budget vs actual: `tie_out.ok` true (`delta == 0`, `unresolved` empty)
 - [ ] Cash flow: `tieout.period_delta == 0`
-- [ ] Dashboard: `tie_out_ok == true`
 
 A non-zero check is a books problem worth surfacing, not something to paper over.
 
 ## 4. Cross-foot the explanation
 
 - [ ] The contributing accounts + adjustments you cite actually sum to the cell
-      (`Σ ledger net + Σ aje net == cell_value`). This is the same arithmetic
+      (`Σ ledger net + Σ aje net + Σ projected net == cell_value`). This is the same arithmetic
       `sum_matches_cell` guarantees — do it visibly when you present, so the
       reader can follow the bridge from ledger → adjustments → reported figure.
 - [ ] State the **view** alongside the number. The same cell is a different value
@@ -62,7 +63,7 @@ A non-zero check is a books problem worth surfacing, not something to paper over
 ## Verdict template
 
 > **<Label> (<report> row <n>), <period>, <view> view: <value>.**
-> Formula: <expression>. Ledger Σ <je_total_sum> + adjustments Σ <aje_total_sum> =
-> <cell_value>. **Reconciled — sum_matches_cell: true.** Report tie-out: <delta/OK>.
+> Formula: <expression>. Ledger Σ <je_total_sum> + adjustments Σ <aje_total_sum> + projected Σ
+> <projected_total_sum> = <cell_value>. **Reconciled — sum_matches_cell: true.** Report tie-out: <delta/OK>.
 
 If any box is unchecked, lead with the failure, not the number.
